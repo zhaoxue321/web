@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>智慧建筑3D可视化管理平台 - 演示版</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "@thatopen/components": "https://unpkg.com/@thatopen/components@latest/dist/main.js"
+      }
+    }
+  </script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #0a0f1a; }
+    #app { width: 100%; height: 100%; }
+    
+    .header {
+      position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+      z-index: 100; padding: 12px 32px;
+      background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(10px);
+      border: 1px solid rgba(0, 255, 255, 0.2); border-radius: 12px;
+    }
+    .header h1 { color: #00ffff; font-size: 20px; font-weight: 600; letter-spacing: 4px; }
+    
+    .sidebar {
+      position: absolute; bottom: 20px; left: 20px;
+      z-index: 100; width: 280px;
+      background: rgba(0, 0, 0, 0.75); backdrop-filter: blur(10px);
+      border: 1px solid rgba(0, 255, 255, 0.15); border-radius: 16px;
+      padding: 20px;
+    }
+    
+    .sidebar-title {
+      color: rgba(0, 255, 255, 0.7); font-size: 12px; letter-spacing: 3px;
+      margin-bottom: 16px; padding-bottom: 12px;
+      border-bottom: 1px solid rgba(0, 255, 255, 0.1);
+    }
+    
+    .floor-group {
+      margin-bottom: 16px;
+    }
+    
+    .floor-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 12px; margin-bottom: 8px;
+      background: rgba(0, 255, 255, 0.05); border-radius: 8px;
+      cursor: pointer; transition: all 0.3s;
+    }
+    
+    .floor-header:hover { background: rgba(0, 255, 255, 0.1); }
+    .floor-header.active { background: rgba(0, 255, 255, 0.15); }
+    .floor-label { color: #00ffff; font-size: 14px; font-weight: 500; }
+    .floor-arrow { color: #00ffff; transition: transform 0.3s; }
+    .floor-arrow.rotate { transform: rotate(180deg); }
+    
+    .region-list {
+      display: none; padding-left: 8px;
+    }
+    .region-list.show { display: block; }
+    
+    .region-btn {
+      display: block; width: 100%; padding: 8px 12px;
+      margin-bottom: 4px; border: 1px solid rgba(0, 255, 255, 0.15);
+      border-radius: 6px; background: transparent;
+      color: #a0aec0; font-size: 13px; text-align: left;
+      cursor: pointer; transition: all 0.3s;
+    }
+    
+    .region-btn:hover {
+      border-color: rgba(0, 255, 255, 0.4);
+      background: rgba(0, 255, 255, 0.08);
+      color: #fff;
+    }
+    
+    .region-btn.active {
+      border-color: #00ffff;
+      background: rgba(0, 255, 255, 0.15);
+      color: #00ffff;
+    }
+    
+    .info-panel {
+      position: absolute; bottom: 20px; right: 20px;
+      z-index: 100;
+      background: rgba(0, 0, 0, 0.75); backdrop-filter: blur(10px);
+      border: 1px solid rgba(0, 255, 255, 0.15); border-radius: 12px;
+      padding: 16px 20px;
+      color: #a0aec0; font-size: 12px;
+    }
+    
+    .loading-overlay {
+      position: absolute; inset: 0; z-index: 200;
+      background: #0a0f1a; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+    }
+    
+    .loading-spinner {
+      width: 50px; height: 50px; border: 3px solid rgba(0, 255, 255, 0.2);
+      border-top-color: #00ffff; border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+    
+    @keyframes spin { to { transform: rotate(360deg); } }
+    
+    .loading-text {
+      margin-top: 16px; color: rgba(0, 255, 255, 0.7); font-size: 14px;
+    }
+    
+    .floor-tabs {
+      position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+      z-index: 100; display: flex; gap: 8px;
+    }
+    
+    .floor-tab {
+      padding: 8px 20px; border: 1px solid rgba(0, 255, 255, 0.2);
+      border-radius: 20px; background: rgba(0, 0, 0, 0.5);
+      color: #a0aec0; font-size: 13px; cursor: pointer;
+      transition: all 0.3s;
+    }
+    
+    .floor-tab:hover { border-color: rgba(0, 255, 255, 0.5); color: #fff; }
+    .floor-tab.active {
+      border-color: #00ffff; background: rgba(0, 255, 255, 0.15);
+      color: #00ffff;
+    }
+    
+    .instructions {
+      position: absolute; top: 80px; right: 20px;
+      z-index: 100; padding: 16px;
+      background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(10px);
+      border: 1px solid rgba(0, 255, 255, 0.15); border-radius: 12px;
+      color: #a0aec0; font-size: 12px; line-height: 1.8;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="loading-overlay" id="loading">
+      <div class="loading-spinner"></div>
+      <div class="loading-text">正在加载模型...</div>
+    </div>
+    
+    <div class="header">
+      <h1>智慧建筑3D可视化管理平台</h1>
+    </div>
+    
+    <div class="sidebar">
+      <div class="sidebar-title">空间区域</div>
+      <div id="region-tree"></div>
+    </div>
+    
+    <div class="floor-tabs">
+      <button class="floor-tab active" data-floor="all">全部楼层</button>
+      <button class="floor-tab" data-floor="F1">F1层</button>
+      <button class="floor-tab" data-floor="F2">F2层</button>
+      <button class="floor-tab" data-floor="F3">F3层</button>
+      <button class="floor-tab" data-floor="F4">F4层</button>
+      <button class="floor-tab" data-floor="F5">F5层</button>
+    </div>
+    
+    <div class="info-panel">
+      <div>点击模型可查看空间信息</div>
+      <div>点击左侧区域可高亮显示</div>
+    </div>
+    
+    <div class="instructions">
+      <strong style="color: #00ffff;">操作说明：</strong><br>
+      • 鼠标左键：旋转视角<br>
+      • 鼠标右键：平移视角<br>
+      • 滚轮：缩放视角<br>
+      • 点击模型：识别空间<br>
+      • 点击区域：高亮显示
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three'
+    import * as OBC from '@thatopen/components'
+
+    const regionsData = [
+      { id: 'f1-lobby', floorId: 'F1', label: '封闭大堂', areaType: 'public', 
+        rect: { xMin: -6, xMax: 6, zMin: -10, zMax: 5 }, cameraEye: [0, 3, 15], cameraTarget: [0, 2, 0] },
+      { id: 'f1-office-west', floorId: 'F1', label: '一层西办公室', areaType: 'office',
+        rect: { xMin: -14, xMax: -6, zMin: -8, zMax: 5 }, cameraEye: [-10, 3, 12], cameraTarget: [-10, 2, 0] },
+      { id: 'f1-office-east', floorId: 'F1', label: '一层东办公室', areaType: 'office',
+        rect: { xMin: 6, xMax: 14, zMin: -8, zMax: 5 }, cameraEye: [10, 3, 12], cameraTarget: [10, 2, 0] },
+      { id: 'f2-office-west', floorId: 'F2', label: '二层西办公区', areaType: 'office',
+        rect: { xMin: -14, xMax: -4, zMin: -8, zMax: 5 }, cameraEye: [-10, 8, 12], cameraTarget: [-10, 7, 0] },
+      { id: 'f2-office-east', floorId: 'F2', label: '二层东办公区', areaType: 'office',
+        rect: { xMin: 4, xMax: 14, zMin: -8, zMax: 5 }, cameraEye: [10, 8, 12], cameraTarget: [10, 7, 0] },
+      { id: 'f2-core', floorId: 'F2', label: '二层交通核', areaType: 'core',
+        rect: { xMin: -4, xMax: 4, zMin: -5, zMax: 3 }, cameraEye: [0, 8, 10], cameraTarget: [0, 7, 0] },
+      { id: 'f3-office-west', floorId: 'F3', label: '三层西办公区', areaType: 'office',
+        rect: { xMin: -14, xMax: -4, zMin: -8, zMax: 5 }, cameraEye: [-10, 12, 12], cameraTarget: [-10, 11, 0] },
+      { id: 'f3-office-east', floorId: 'F3', label: '三层东办公区', areaType: 'office',
+        rect: { xMin: 4, xMax: 14, zMin: -8, zMax: 5 }, cameraEye: [10, 12, 12], cameraTarget: [10, 11, 0] },
+      { id: 'f3-core', floorId: 'F3', label: '三层交通核', areaType: 'core',
+        rect: { xMin: -4, xMax: 4, zMin: -5, zMax: 3 }, cameraEye: [0, 12, 10], cameraTarget: [0, 11, 0] },
+      { id: 'f4-office-west', floorId: 'F4', label: '四层西办公区', areaType: 'office',
+        rect: { xMin: -14, xMax: -4, zMin: -8, zMax: 5 }, cameraEye: [-10, 16, 12], cameraTarget: [-10, 15, 0] },
+      { id: 'f4-office-east', floorId: 'F4', label: '四层东办公区', areaType: 'office',
+        rect: { xMin: 4, xMax: 14, zMin: -8, zMax: 5 }, cameraEye: [10, 16, 12], cameraTarget: [10, 15, 0] },
+      { id: 'f4-core', floorId: 'F4', label: '四层交通核', areaType: 'core',
+        rect: { xMin: -4, xMax: 4, zMin: -5, zMax: 3 }, cameraEye: [0, 16, 10], cameraTarget: [0, 15, 0] },
+      { id: 'f5-office-west', floorId: 'F5', label: '五层西办公区', areaType: 'office',
+        rect: { xMin: -14, xMax: -4, zMin: -8, zMax: 5 }, cameraEye: [-10, 20, 12], cameraTarget: [-10, 19, 0] },
+      { id: 'f5-office-east', floorId: 'F5', label: '五层东办公区', areaType: 'office',
+        rect: { xMin: 4, xMax: 14, zMin: -8, zMax: 5 }, cameraEye: [10, 20, 12], cameraTarget: [10, 19, 0] },
+      { id: 'f5-core', floorId: 'F5', label: '五层交通核', areaType: 'core',
+        rect: { xMin: -4, xMax: 4, zMin: -5, zMax: 3 }, cameraEye: [0, 20, 10], cameraTarget: [0, 19, 0] }
+    ]
+
+    const floorsData = [
+      { id: 'F1', label: 'F1', elevation: 0, height: 4.2 },
+      { id: 'F2', label: 'F2', elevation: 4.2, height: 4.2 },
+      { id: 'F3', label: 'F3', elevation: 8.4, height: 4.2 },
+      { id: 'F4', label: 'F4', elevation: 12.6, height: 4.2 },
+      { id: 'F5', label: 'F5', elevation: 16.8, height: 4.2 }
+    ]
+
+    let scene, camera, renderer, controls, rootModel
+    let raycaster, pointer
+    let materialsState = new WeakMap()
+    let selectedRegion = null
+    let selectedFloor = 'all'
+
+    async function init() {
+      scene = new THREE.Scene()
+      scene.background = new THREE.Color(0x0a0f1a)
+
+      camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000)
+      camera.position.set(25, 15, 25)
+
+      renderer = new THREE.WebGLRenderer({ antialias: true })
+      renderer.setSize(window.innerWidth, window.innerHeight)
+      renderer.shadowMap.enabled = true
+      document.getElementById('app').appendChild(renderer.domElement)
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement)
+      controls.enableDamping = true
+      controls.dampingFactor = 0.05
+      controls.maxPolarAngle = Math.PI / 2
+
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.6)
+      scene.add(ambientLight)
+
+      const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8)
+      directionalLight.position.set(20, 30, 20)
+      directionalLight.castShadow = true
+      scene.add(directionalLight)
+
+      const gridHelper = new THREE.GridHelper(60, 60, 0x00ffff, 0x1a2a3a)
+      gridHelper.position.y = -0.01
+      scene.add(gridHelper)
+
+      raycaster = new THREE.Raycaster()
+      pointer = new THREE.Vector2()
+
+      await loadModel()
+      buildRegionTree()
+      setupEventListeners()
+
+      animate()
+    }
+
+    async function loadModel() {
+      try {
+        const response = await fetch('./models/合模01.ifc')
+        if (!response.ok) {
+          console.log('IFC file not found, creating fallback model')
+          createFallbackModel()
+          return
+        }
+
+        const OBCComponents = new OBC.Components()
+        OBCComponents.scene = new OBC.Scene(OBCComponents)
+        OBCComponents.renderer = new OBC.Renderer(OBCComponents, renderer)
+        OBCComponents.camera = new OBC.Camera(OBCComponents, camera)
+        
+        const ifcLoader = new OBC.IfcLoader(OBCComponents)
+        const buffer = new Uint8Array(await response.arrayBuffer())
+        const model = await ifcLoader.load(buffer, false, 'building')
+        
+        rootModel = model.object
+        scene.add(rootModel)
+        
+        rootModel.traverse((child) => {
+          if (child instanceof THREE.Mesh) {
+            child.castShadow = true
+            child.receiveShadow = true
+          }
+        })
+      } catch (error) {
+        console.error('Error loading IFC model:', error)
+        createFallbackModel()
+      } finally {
+        document.getElementById('loading').style.display = 'none'
+      }
+    }
+
+    function createFallbackModel() {
+      rootModel = new THREE.Group()
+      
+      const floorHeight = 4.2
+      const buildingWidth = 28
+      const buildingDepth = 20
+      const buildingHeight = floorHeight * 5
+
+      const mainGeometry = new THREE.BoxGeometry(buildingWidth, buildingHeight, buildingDepth)
+      const mainMaterial = new THREE.MeshStandardMaterial({ 
+        color: 0x1e3a5f, 
+        transparent: true, 
+        opacity: 0.3 
+      })
+      const mainMesh = new THREE.Mesh(mainGeometry, mainMaterial)
+      mainMesh.position.y = buildingHeight / 2
+      rootModel.add(mainMesh)
+
+      for (let floor = 0; floor < 5; floor++) {
+        const floorY = floorHeight * floor + 0.1
+        
+        const floorGeometry = new THREE.BoxGeometry(buildingWidth - 0.2, 0.2, buildingDepth - 0.2)
+        const floorMaterial = new THREE.MeshStandardMaterial({ color: 0x8b7355 })
+        const floorMesh = new THREE.Mesh(floorGeometry, floorMaterial)
+        floorMesh.position.y = floorY
+        rootModel.add(floorMesh)
+
+        for (let i = 0; i < 6; i++) {
+          for (let j = 0; j < 4; j++) {
+            const windowGeometry = new THREE.BoxGeometry(1.5, 2.5, 0.1)
+            const windowMaterial = new THREE.MeshStandardMaterial({ 
+              color: 0x87ceeb, 
+              transparent: true, 
+              opacity: 0.6 
+            })
+            const windowMesh = new THREE.Mesh(windowGeometry, windowMaterial)
+            windowMesh.position.set(
+              -12 + i * 4.5,
+              floorY + 2.5,
+              -8 + j * 5
+            )
+            rootModel.add(windowMesh)
+          }
+        }
+
+        const roomWest = new THREE.Mesh(
+          new THREE.BoxGeometry(7, floorHeight - 0.3, 12),
+          new THREE.MeshStandardMaterial({ color: 0x2a4a6a, transparent: true, opacity: 0.5 })
+        )
+        roomWest.position.set(-10, floorY + floorHeight / 2, -1.5)
+        rootModel.add(roomWest)
+
+        const roomEast = new THREE.Mesh(
+          new THREE.BoxGeometry(7, floorHeight - 0.3, 12),
+          new THREE.MeshStandardMaterial({ color: 0x2a4a6a, transparent: true, opacity: 0.5 })
+        )
+        roomEast.position.set(10, floorY + floorHeight / 2, -1.5)
+        rootModel.add(roomEast)
+
+        const core = new THREE.Mesh(
+          new THREE.BoxGeometry(6, floorHeight - 0.3, 6),
+          new THREE.MeshStandardMaterial({ color: 0x1a3a5a, transparent: true, opacity: 0.5 })
+        )
+        core.position.set(0, floorY + floorHeight / 2, -1)
+        rootModel.add(core)
+
+        if (floor === 0) {
+          const lobby = new THREE.Mesh(
+            new THREE.BoxGeometry(10, floorHeight - 0.3, 14),
+            new THREE.MeshStandardMaterial({ color: 0x3a5a7a, transparent: true, opacity: 0.4 })
+          )
+          lobby.position.set(0, floorY + floorHeight / 2, -2)
+          rootModel.add(lobby)
+        }
+      }
+
+      scene.add(rootModel)
+      document.getElementById('loading').style.display = 'none'
+    }
+
+    function buildRegionTree() {
+      const tree = document.getElementById('region-tree')
+      const expandedFloors = ['F1']
+
+      floorsData.forEach(floor => {
+        const floorGroup = document.createElement('div')
+        floorGroup.className = 'floor-group'
+
+        const floorHeader = document.createElement('div')
+        floorHeader.className = `floor-header ${expandedFloors.includes(floor.id) ? 'active' : ''}`
+        floorHeader.innerHTML = `
+          <span class="floor-label">${floor.label}层</span>
+          <span class="floor-arrow ${expandedFloors.includes(floor.id) ? 'rotate' : ''}">▼</span>
+        `
+
+        const regionList = document.createElement('div')
+        regionList.className = `region-list ${expandedFloors.includes(floor.id) ? 'show' : ''}`
+
+        const floorRegions = regionsData.filter(r => r.floorId === floor.id)
+        floorRegions.forEach(region => {
+          const btn = document.createElement('button')
+          btn.className = 'region-btn'
+          btn.textContent = region.label
+          btn.dataset.regionId = region.id
+          btn.addEventListener('click', () => selectRegion(region))
+          regionList.appendChild(btn)
+        })
+
+        floorHeader.addEventListener('click', () => {
+          floorHeader.classList.toggle('active')
+          regionList.classList.toggle('show')
+          const arrow = floorHeader.querySelector('.floor-arrow')
+          arrow.classList.toggle('rotate')
+        })
+
+        floorGroup.appendChild(floorHeader)
+        floorGroup.appendChild(regionList)
+        tree.appendChild(floorGroup)
+      })
+    }
+
+    function setupEventListeners() {
+      renderer.domElement.addEventListener('click', onMouseClick)
+      window.addEventListener('resize', onWindowResize)
+
+      document.querySelectorAll('.floor-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          document.querySelectorAll('.floor-tab').forEach(t => t.classList.remove('active'))
+          tab.classList.add('active')
+          selectedFloor = tab.dataset.floor
+          applyFloorFilter()
+        })
+      })
+    }
+
+    function onMouseClick(event) {
+      if (!rootModel) return
+
+      const rect = renderer.domElement.getBoundingClientRect()
+      pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1
+      pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1
+
+      raycaster.setFromCamera(pointer, camera)
+      const hits = raycaster.intersectObject(rootModel, true)
+
+      if (hits.length > 0) {
+        const hit = hits.find(h => h.object instanceof THREE.Mesh)
+        if (hit) {
+          findRegionByPoint(hit.point)
+        }
+      }
+    }
+
+    function findRegionByPoint(point) {
+      const region = regionsData.find(r => {
+        const floor = floorsData.find(f => f.id === r.floorId)
+        if (!floor) return false
+        const inFloor = point.y >= floor.elevation && point.y <= floor.elevation + floor.height
+        const inRect = point.x >= r.rect.xMin && point.x <= r.rect.xMax &&
+                       point.z >= r.rect.zMin && point.z <= r.rect.zMax
+        return inFloor && inRect
+      })
+
+      if (region) {
+        selectRegion(region)
+      }
+    }
+
+    function selectRegion(region) {
+      selectedRegion = region
+      
+      document.querySelectorAll('.region-btn').forEach(btn => btn.classList.remove('active'))
+      const activeBtn = document.querySelector(`[data-region-id="${region.id}"]`)
+      if (activeBtn) activeBtn.classList.add('active')
+
+      highlightRegion(region)
+      focusCamera(region)
+    }
+
+    function highlightRegion(region) {
+      if (!rootModel) return
+
+      const floor = floorsData.find(f => f.id === region.floorId)
+      if (!floor) return
+
+      rootModel.traverse((child) => {
+        if (!(child instanceof THREE.Mesh)) return
+
+        const materials = Array.isArray(child.material) ? child.material : [child.material]
+        
+        child.geometry.computeBoundingBox()
+        const box = child.geometry.boundingBox
+        if (!box) return
+
+        const boxClone = box.clone()
+        boxClone.applyMatrix4(child.matrixWorld)
+        const center = new THREE.Vector3()
+        boxClone.getCenter(center)
+
+        const inFloor = center.y >= floor.elevation - 0.5 && center.y <= floor.elevation + floor.height + 0.5
+        const inRect = center.x >= region.rect.xMin && center.x <= region.rect.xMax &&
+                       center.z >= region.rect.zMin && center.z <= region.rect.zMax
+
+        materials.forEach(material => {
+          if (!materialsState.has(material)) {
+            materialsState.set(material, {
+              emissive: material.emissive.clone(),
+              emissiveIntensity: material.emissiveIntensity
+            })
+          }
+
+          if (inFloor && inRect) {
+            material.emissive.setHex(0x00ffff)
+            material.emissiveIntensity = 0.5
+          } else {
+            const state = materialsState.get(material)
+            material.emissive.copy(state.emissive)
+            material.emissiveIntensity = state.emissiveIntensity
+          }
+        })
+      })
+    }
+
+    function focusCamera(region) {
+      controls.target.set(
+        region.cameraTarget[0],
+        region.cameraTarget[1],
+        region.cameraTarget[2]
+      )
+      camera.position.set(
+        region.cameraEye[0],
+        region.cameraEye[1],
+        region.cameraEye[2]
+      )
+    }
+
+    function applyFloorFilter() {
+      if (!rootModel) return
+
+      rootModel.traverse((child) => {
+        if (!(child instanceof THREE.Mesh)) return
+        
+        child.geometry.computeBoundingBox()
+        const box = child.geometry.boundingBox
+        if (!box) {
+          child.visible = true
+          return
+        }
+
+        const boxClone = box.clone()
+        boxClone.applyMatrix4(child.matrixWorld)
+        
+        if (selectedFloor === 'all') {
+          child.visible = true
+          return
+        }
+
+        const floor = floorsData.find(f => f.id === selectedFloor)
+        if (!floor) {
+          child.visible = true
+          return
+        }
+
+        const center = new THREE.Vector3()
+        boxClone.getCenter(center)
+        child.visible = center.y >= floor.elevation - 0.5 && center.y <= floor.elevation + floor.height + 0.5
+      })
+    }
+
+    function onWindowResize() {
+      camera.aspect = window.innerWidth / window.innerHeight
+      camera.updateProjectionMatrix()
+      renderer.setSize(window.innerWidth, window.innerHeight)
+    }
+
+    function animate() {
+      requestAnimationFrame(animate)
+      controls.update()
+      renderer.render(scene, camera)
+    }
+
+    init()
+  </script>
+</body>
+</html>

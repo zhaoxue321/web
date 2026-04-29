@@ -1,0 +1,33 @@
+{
+  "name": "smart-bim-dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Smart building BIM dashboard demo for IFC visualization.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@thatopen/components": "^3.4.2",
+    "@thatopen/fragments": "^3.4.3",
+    "echarts": "^6.0.0",
+    "pinia": "^3.0.4",
+    "three": "^0.184.0",
+    "vue": "^3.5.33",
+    "vue-router": "^5.0.6"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.2.4",
+    "@types/three": "^0.184.0",
+    "@vitejs/plugin-vue": "^6.0.6",
+    "tailwindcss": "^4.2.4",
+    "typescript": "^6.0.3",
+    "vite": "^8.0.10",
+    "vue-tsc": "^3.2.7"
+  }
+}
